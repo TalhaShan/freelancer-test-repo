@@ -59,29 +59,31 @@ const cloneRow = (source) => {
     return clone;
 };
 
-const initInvoiceForm = async () => {
+const initInvoiceFormWithCustomDatePicker = async () => {
     vatCodes = await window.getVatCodes();
     const form = document.getElementById('invoiceForm');
     const tbody = document.getElementById('invoiceBody');
-    const invoiceDate = document.getElementById('invoiceDate');
-    const dueDate = document.getElementById('dueDate');
+    const invoiceDatePicker = document.getElementById('invoiceDate');
+    const dueDatePicker = document.getElementById('dueDate');
     const daysInput = document.getElementById('daysUntilDue');
     const customerInput = form.querySelector('wa-input[name="customerId"]');
 
-    const getInvoiceDate = () => invoiceDate.value ? new Date(invoiceDate.value) : new Date();
+    const getInvoiceDate = () => invoiceDatePicker.value ? new Date(invoiceDatePicker.value) : new Date();
     const getDaysUntilDue = () => parseInt(daysInput.value || daysInput.getAttribute('value') || '0', 10) || 0;
 
     const updateDueDate = () => {
         const date = new Date(getInvoiceDate());
         date.setDate(date.getDate() + getDaysUntilDue());
-        dueDate.value = date.toISOString().slice(0, 10);
+        const dueDateString = date.toISOString().slice(0, 10);
+        dueDatePicker.value = dueDateString;
         daysInput.setAttribute('label', `days until due: ${date.toLocaleDateString()}`);
     };
-
-    if (!invoiceDate.value) invoiceDate.value = new Date().toISOString().split('T')[0];
+    if (!invoiceDatePicker.value) {
+        invoiceDatePicker.value = new Date().toISOString().split('T')[0];
+    }
 
     updateDueDate();
-    invoiceDate.addEventListener('change', updateDueDate);
+    invoiceDatePicker.addEventListener('change', updateDueDate);
     daysInput.addEventListener('input', updateDueDate);
     tbody.querySelectorAll('tr').forEach(row => {
         setupCombobox(row);
@@ -97,6 +99,15 @@ const initInvoiceForm = async () => {
             return event.preventDefault();
         }
 
+        const issueDate = new Date(invoiceDatePicker.value);
+        const dueDate = new Date(dueDatePicker.value);
+
+        if (dueDate < issueDate) {
+              dueDatePicker.scrollIntoView({ behavior: 'smooth' });
+              alert('Due date cannot be earlier than invoice date.');
+              return event.preventDefault();
+         }
+
         for (const row of tbody.querySelectorAll('tr')) {
             const vat = getInputValue(row.querySelector('wa-input[name="vatCode"]'));
             if (!vat) {
@@ -108,11 +119,18 @@ const initInvoiceForm = async () => {
 
         event.preventDefault();
         const formData = new FormData();
-        ['issueDate', 'dueDate', 'currencyCode', 'customerId', 'supplierId'].forEach(name => {
+
+        const issueDate = invoiceDatePicker.value;
+        const dueDate = dueDatePicker.value;
+
+        ['currencyCode', 'customerId', 'supplierId'].forEach(name => {
             const input = form.querySelector(`[name="${name}"]`);
             const val = getInputValue(input);
             if (val !== '') formData.append(name, val);
         });
+
+        if (issueDate) formData.append('issueDate', issueDate);
+        if (dueDate) formData.append('dueDate', dueDate);
 
         tbody.querySelectorAll('tr').forEach((row, i) => {
             ['itemName', 'quantity', 'unitPrice', 'discount', 'vatCode'].forEach(field => {
@@ -172,4 +190,4 @@ document.addEventListener('customerSelected', ({detail}) => {
     document.getElementById('customerId').value = detail.id;
 });
 
-document.addEventListener('DOMContentLoaded', initInvoiceForm);
+document.addEventListener('DOMContentLoaded', initInvoiceFormWithCustomDatePicker);
